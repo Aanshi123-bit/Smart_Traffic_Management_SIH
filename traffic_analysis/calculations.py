@@ -19,7 +19,7 @@ traffic_data = {
 
 # Density Calculation
 def calculate_density(vehicle_count, capacity):
-    return (vehicle_count / capacity) * 100
+    return (vehicle_count/ capacity) * 100
 
 
 # Traffic Classification
@@ -31,10 +31,10 @@ def classify_traffic(density):
     else:
         return "Heavy"
 
-
+# Please ignore the code given below, it is currently based on some weak assumptions i will modify it later
 # Queue Length Calculation
 def calculate_queue_length(vehicle_count):
-    return round(vehicle_count * 0.3)
+    return round(vehicle_count* 0.3)
 
 
 # Waiting Time Calculation
