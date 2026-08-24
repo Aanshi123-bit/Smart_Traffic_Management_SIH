@@ -12,9 +12,7 @@ This allows waiting times from different roads to be compared on a common scale.
 
 ```text
 Wait Ratio =
-Average Waiting Time
-/
-Maximum Waiting Time Among All Roads
+Average Waiting Time/Maximum Waiting Time Among All Roads
 ```
 
 ---
