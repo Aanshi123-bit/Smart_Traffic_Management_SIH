@@ -26,7 +26,7 @@ class TrafficAnalyzer:
     def calculate_density(self, vehicles, road_length, lane_count):
 
         weighted_vehicle_count = sum(
-            VEHICLE_WEIGHTS.get(vehicle.get("vehicle_type", "car"), 1)
+            VEHICLE_WEIGHTS.get(vehicle.get("vehicle_type"), 1)
             for vehicle in vehicles
         )
 
@@ -36,7 +36,6 @@ class TrafficAnalyzer:
             return 0
 
         density = (weighted_vehicle_count / theoretical_capacity)
-
         return min(round(density, 3), 1.0)
 
     
@@ -45,28 +44,18 @@ class TrafficAnalyzer:
         queue_length = 0
         for vehicle in vehicles:
             if vehicle.get("speed", 0) < 2:
-                queue_length += (
-                    VEHICLE_LENGTHS.get(vehicle.get("vehicle_type",
-                            "car"
-                        ),
-                        4.5
-                    )
-                )
-
+                queue_length += (VEHICLE_LENGTHS.get(vehicle.get("vehicle_type","car"),4.5))
         return round(queue_length, 2)
 
     # Section 3: Waiting Time Calculation
     def calculate_waiting_time(self, vehicles, current_time):
-
         if not vehicles:
             return 0
-
         waiting_times = []
         for vehicle in vehicles:
             arrival_time = vehicle.get("arrival_time",current_time)
             waiting_time = (current_time - arrival_time)
             waiting_times.append(max(waiting_time, 0))
-
         return round(sum(waiting_times)/len(waiting_times),2)
 
     # Section 4 : Congestion Score Calculation
@@ -76,120 +65,55 @@ class TrafficAnalyzer:
         queue_ratio,
         wait_ratio
     ):
-
         score = (
             0.4 * density +
             0.3 * queue_ratio +
             0.3 * wait_ratio
         )
-
         return round(score, 3)
 
     # Section 5 : Traffic Classification
     def classify_traffic(self, score):
-
         if score < 0.25:
             return "LOW"
-
         elif score < 0.50:
             return "MEDIUM"
-
         elif score < 0.75:
             return "HIGH"
-
         else:
             return "SEVERE"
 
     # Section 6 : Main Analysis Function
-    def analyze(
-        self,
-        roads_data,
-        current_time
-    ):
-
+    def analyze(self,roads_data,current_time):
         results = {}
-
         road_waiting_times = {}
 
-       
         # First pass to calculate average waiting times for each road
         for road_name, road in roads_data.items():
+            avg_wait = (self.calculate_waiting_time(road.get("vehicles", []),current_time))
+            road_waiting_times[road_name] = avg_wait
 
-            avg_wait = (
-                self.calculate_waiting_time(
-                    road.get("vehicles", []),
-                    current_time
-                )
-            )
-
-            road_waiting_times[
-                road_name
-            ] = avg_wait
-
-        max_wait = max(
-            road_waiting_times.values(),
-            default=0
-        )
+        max_wait = max(road_waiting_times.values(),default=0)
 
         # Second pass to calculate all metrics and scores
         for road_name, road in roads_data.items():
+            vehicles = road.get("vehicles",[])
 
-            vehicles = road.get(
-                "vehicles",
-                []
-            )
+            road_length = road.get("road_length",0)
 
-            road_length = road.get(
-                "road_length",
-                0
-            )
+            lane_count = road.get("lane_count",1)
 
-            lane_count = road.get(
-                "lane_count",
-                1
-            )
+            density = (self.calculate_density(vehicles,road_length,lane_count))
 
-            density = (
-                self.calculate_density(
-                    vehicles,
-                    road_length,
-                    lane_count
-                )
-            )
+            queue_length = (self.calculate_queue_length(vehicles))
 
-            queue_length = (
-                self.calculate_queue_length(
-                    vehicles
-                )
-            )
+            avg_wait = (road_waiting_times[road_name])
 
-            avg_wait = (
-                road_waiting_times[
-                    road_name
-                ]
-            )
+            queue_ratio = min((queue_length /road_length)if road_length else 0, 1.0)
 
-            queue_ratio = min(
-                (
-                    queue_length /
-                    road_length
-                )
-                if road_length
-                else 0,
-                1.0
-            )
-
-            wait_ratio = (
-                avg_wait / max_wait
-            ) if max_wait else 0
-
-            congestion_score = (
-                self.calculate_congestion_score(
-                    density,
-                    queue_ratio,
-                    wait_ratio
-                )
-            )
+            wait_ratio = (avg_wait / max_wait) if max_wait else 0
+            
+            congestion_score = (self.calculate_congestion_score(density,queue_ratio,wait_ratio))
 
             priority_score = congestion_score
 
