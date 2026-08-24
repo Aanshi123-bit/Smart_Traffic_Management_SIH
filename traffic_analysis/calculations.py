@@ -25,8 +25,7 @@ class TrafficAnalyzer:
     # Section 1: Density Calculation
     def calculate_density(self, vehicles, road_length, lane_count):
 
-        weighted_vehicle_count = sum(
-            VEHICLE_WEIGHTS.get(vehicle.get("vehicle_type"), 1)
+        weighted_vehicle_count = sum(VEHICLE_WEIGHTS.get(vehicle.get("vehicle_type"), 1)
             for vehicle in vehicles
         )
 
@@ -44,7 +43,7 @@ class TrafficAnalyzer:
         queue_length = 0
         for vehicle in vehicles:
             if vehicle.get("speed", 0) < 2:
-                queue_length += (VEHICLE_LENGTHS.get(vehicle.get("vehicle_type","car"),4.5))
+                queue_length += (VEHICLE_LENGTHS.get(vehicle.get("vehicle_type"),4.5))
         return round(queue_length, 2)
 
     # Section 3: Waiting Time Calculation
@@ -59,17 +58,8 @@ class TrafficAnalyzer:
         return round(sum(waiting_times)/len(waiting_times),2)
 
     # Section 4 : Congestion Score Calculation
-    def calculate_congestion_score(
-        self,
-        density,
-        queue_ratio,
-        wait_ratio
-    ):
-        score = (
-            0.4 * density +
-            0.3 * queue_ratio +
-            0.3 * wait_ratio
-        )
+    def calculate_congestion_score(self, density, queue_ratio, wait_ratio):
+        score = (0.4 * density + 0.3 * queue_ratio + 0.3 * wait_ratio)
         return round(score, 3)
 
     # Section 5 : Traffic Classification
@@ -229,9 +219,8 @@ roads_data = {
 
 
 if __name__ == "__main__":
-
     analyzer = TrafficAnalyzer()
-
+    
     analysis_report = analyzer.analyze(
         roads_data,
         current_time=120
