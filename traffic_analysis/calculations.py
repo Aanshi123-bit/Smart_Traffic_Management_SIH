@@ -24,8 +24,7 @@ class TrafficAnalyzer:
 
     # Section 1 : Calculation of Density 
     def calculate_density(self, vehicles, road_length, lane_count):
-        weighted_vehicle_count = sum(
-            VEHICLE_WEIGHTS.get(v["vehicle_type"], 1)
+        weighted_vehicle_count = sum(VEHICLE_WEIGHTS.get(v["vehicle_type"], 1)
             for v in vehicles
         )
 
@@ -41,56 +40,25 @@ class TrafficAnalyzer:
         queue_length = 0
         for vehicle in vehicles:
             if vehicle["speed"] < 2:
-                queue_length += VEHICLE_LENGTHS.get(
-                    vehicle["vehicle_type"],
-                    4.5
-                )
+                queue_length += VEHICLE_LENGTHS.get(vehicle["vehicle_type"],4.5)
         return round(queue_length, 2)
 
     # Section 3 : Calculation of Waiting Time
-    def calculate_waiting_time(
-        self,
-        vehicles,
-        current_time
-    ):
-        
+    def calculate_waiting_time(self, vehicles, current_time):
         if not vehicles:
             return 0
 
         waiting_times = []
         for vehicle in vehicles:
-            waiting_time = (
-                current_time -
-                vehicle["arrival_time"]
-            )
+            waiting_time = (current_time - vehicle["arrival_time"])
+            waiting_times.append(max(waiting_time, 0))
 
-            waiting_times.append(
-                max(waiting_time, 0)
-            )
-
-        return round(
-            sum(waiting_times) /
-            len(waiting_times),
-            2
-        )
+        return round(sum(waiting_times) / len(waiting_times), 2)
 
     # Section 4 : Calculation of Congestion Score 
-    def calculate_congestion_score(
-        self,
-        density,
-        queue_ratio,
-        wait_ratio
-    ):
-
-        score = (
-            0.4 * density +
-            0.3 * queue_ratio +
-            0.3 * wait_ratio
-        )
-
+    def calculate_congestion_score(self, density, queue_ratio, wait_ratio):
+        score = (0.4 * density + 0.3 * queue_ratio + 0.3 * wait_ratio)
         return round(score, 3)
-
-
 
     # Section 5 : Classification of Traffic
     def classify_traffic(self, score):
@@ -118,10 +86,7 @@ class TrafficAnalyzer:
             )
             road_waiting_times[road_name] = avg_wait
 
-        max_wait = max(
-            road_waiting_times.values(),
-            default=1
-        )
+        max_wait = max(road_waiting_times.values(), default=1)
 
         # Second pass
         for road_name, road in roads_data.items():
@@ -135,31 +100,15 @@ class TrafficAnalyzer:
                 lane_count
             )
 
-            queue_length = self.calculate_queue_length(
-                vehicles
-            )
+            queue_length = self.calculate_queue_length(vehicles)
 
-            avg_wait = road_waiting_times[
-                road_name
-            ]
+            avg_wait = road_waiting_times[road_name]
 
-            queue_ratio = (
-                queue_length /
-                road_length
-            ) if road_length else 0
+            queue_ratio = (queue_length / road_length) if road_length else 0
 
-            wait_ratio = (
-                avg_wait /
-                max_wait
-            ) if max_wait else 0
+            wait_ratio = (avg_wait / max_wait) if max_wait else 0
 
-            congestion_score = (
-                self.calculate_congestion_score(
-                    density,
-                    queue_ratio,
-                    wait_ratio
-                )
-            )
+            congestion_score = (self.calculate_congestion_score(density, queue_ratio,wait_ratio))
 
             priority_score = congestion_score
 
@@ -235,14 +184,28 @@ roads_data = {
         "lane_count": 2,
 
         "vehicles": [
-
             {
                 "vehicle_id": 4,
                 "vehicle_type": "bus",
                 "position": 140,
                 "speed": 0,
                 "arrival_time": 35
+            },
+            {
+                "vehicle_id": 5,
+                "vehicle_type": "truck",
+                "position": 100,
+                "speed": 1,
+                "arrival_time": 40
+            },
+            {
+                "vehicle_id": 6,
+                "vehicle_type": "truck",
+                "position": 100,
+                "speed": 4,
+                "arrival_time": 40
             }
+            
         ]
     },
 
