@@ -36,11 +36,7 @@ Maximum waiting time:
 For North road:
 
 ```text
-Wait Ratio
-=
-63.33 / 80
-
-= 0.792
+Wait Ratio = 63.33 / 80 = 0.792
 ```
 
 ---
