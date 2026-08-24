@@ -11,8 +11,7 @@ This allows waiting times from different roads to be compared on a common scale.
 ### Formula
 
 ```text
-Wait Ratio =
-Average Waiting Time/Maximum Waiting Time Among All Roads
+Wait Ratio = Average Waiting Time / Maximum Waiting Time Among All Roads
 ```
 
 ---
