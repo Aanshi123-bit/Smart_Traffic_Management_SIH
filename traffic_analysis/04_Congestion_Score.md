@@ -1,79 +1,70 @@
-### Congestion Score Calculation
+## Congestion Score Calculation
 
-The congestion score combines multiple traffic indicators into a single value representing the overall congestion level of a road.
+### Overview
 
-The score is computed using a weighted combination of:
+Traffic congestion cannot be accurately represented by a single metric.
 
-- **Traffic Density** (40%)
-- **Queue Length Ratio** (30%)
-- **Waiting Time Ratio** (30%)
+The congestion score combines density, queue buildup, and vehicle delay into one unified indicator.
 
-#### Formula
+---
+
+### Formula
 
 ```text
-Congestion Score =
+Congestion Score
+
+=
 (0.4 × Density)
+
 + (0.3 × Queue Ratio)
-+ (0.3 × Waiting Time Ratio)
+
++ (0.3 × Wait Ratio)
 ```
 
-#### Parameters
+---
 
-- **Density**: Represents how occupied the road is relative to its theoretical capacity.
-- **Queue Ratio**: Normalized queue length calculated as:
-
-```text
-Queue Ratio = Queue Length / Maximum Queue Length
-```
-
-- **Waiting Time Ratio**: Normalized average waiting time calculated as:
-
-```text
-Waiting Time Ratio = Average Waiting Time / Maximum Waiting Time
-```
-
-All input values are normalized between **0 and 1**.
-
-#### Weight Distribution
+### Weight Distribution
 
 | Metric | Weight |
-|----------|----------|
+|----------|---------|
 | Density | 0.4 |
 | Queue Ratio | 0.3 |
-| Waiting Time Ratio | 0.3 |
+| Wait Ratio | 0.3 |
 
-Density is given the highest weight because it directly reflects road occupancy, while queue length and waiting time provide additional information about traffic buildup and delays.
+### Why These Weights?
 
-#### Example
+Density is given the highest weight because it directly measures road occupancy.
 
-Suppose:
+Queue ratio and wait ratio provide additional information regarding traffic buildup and delay.
 
-```text
-Density = 0.80
-Queue Ratio = 0.60
-Waiting Time Ratio = 0.50
-```
+---
 
-Then:
+### Example
 
 ```text
-Congestion Score =
-(0.4 × 0.80)
-+ (0.3 × 0.60)
-+ (0.3 × 0.50)
+Density = 0.055
 
-= 0.32 + 0.18 + 0.15
-= 0.65
+Queue Ratio = 0.055
+
+Wait Ratio = 0.792
 ```
 
-#### Interpretation
+```text
+Congestion Score
 
-| Congestion Score | Traffic Condition |
-|------------------|------------------|
-| 0.00 – 0.30 | Low Congestion |
-| 0.31 – 0.70 | Moderate Congestion |
-| 0.71 – 1.00 | Heavy Congestion |
+=
+(0.4 × 0.055)
 
-#### Purpose
++ (0.3 × 0.055)
 
-The congestion score provides a unified measure of traffic conditions by combining road occupancy, queue buildup, and vehicle delays. This metric is used for traffic classification, analytics, and adaptive signal timing decisions within the Smart Traffic Management System.
++ (0.3 × 0.792)
+
+=
+0.276
+```
+
+---
+
+### Why Congestion Score Is Important
+
+It provides a single value that summarizes overall traffic conditions and can be directly used for signal optimization.
