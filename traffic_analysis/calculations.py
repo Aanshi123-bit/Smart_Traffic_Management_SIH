@@ -18,6 +18,7 @@ VEHICLE_LENGTHS = {
 }
 
 
+<<<<<<< HEAD
 class TrafficAnalyzer:
     def __init__(self, avg_vehicle_spacing = 6):
         self.avg_vehicle_spacing = avg_vehicle_spacing
@@ -229,6 +230,52 @@ if __name__ == "__main__":
         roads_data,
         current_time=120
     )
+=======
+# Density Calculation
+def calculate_density(vehicle_count, capacity):
+    return (vehicle_count/ capacity) * 100
+
+
+# Traffic Classification
+def classify_traffic(density):
+    if density < 30:
+        return "Low"
+    elif density < 70:
+        return "Moderate"
+    else:
+        return "Heavy"
+
+# Please ignore the code given below, it is currently based on some weak assumptions i will modify it later
+# Queue Length Calculation
+def calculate_queue_length(vehicle_count):
+    return round(vehicle_count* 0.3)
+
+
+# Waiting Time Calculation
+def calculate_waiting_time(queue_length):
+    return queue_length * 2
+
+
+# Final Report
+print("\n" + "=" * 50)
+print("TRAFFIC ANALYSIS REPORT")
+print("=" * 50)
+
+for lane, vehicles in traffic_data.items():
+
+    density = calculate_density(vehicles, lane_capacity)
+    category = classify_traffic(density)
+    queue_length = calculate_queue_length(vehicles)
+    waiting_time = calculate_waiting_time(queue_length)
+
+    print(f"\nLane: {lane}")
+    print("-" * 30)
+    print(f"Vehicle Count   : {vehicles}")
+    print(f"Density         : {density:.2f}%")
+    print(f"Category        : {category}")
+    print(f"Queue Length    : {queue_length} vehicles")
+    print(f"Waiting Time    : {waiting_time} seconds")
+>>>>>>> 965b34ee205e43366aedaeec609f0cd1779fbd73
 
     for road, data in analysis_report.items():
         print(f"\n{road}")
