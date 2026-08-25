@@ -1,195 +1,140 @@
-VEHICLE_WEIGHTS = {
-    "bike": 0.5,
-    "car": 1.0,
-    "auto": 1.2,
-    "bus": 3.0,
-    "truck": 4.0
-}
+#maximum queue, maximum waiting time, min time for signal to be green, max time for signal to be green
 
-VEHICLE_LENGTHS = {
-    "bike": 2.0,
-    "car": 4.5,
-    "auto": 3.0,
-    "bus": 10.0,
-    "truck": 12.0
-}
+MAX_QUEUE = 20
+MAX_WAIT = 60
 
+MIN_GREEN = 10
+MAX_GREEN = 60
 
-class TrafficAnalyzer:
-    def __init__(self, avg_vehicle_spacing=6):
-        self.avg_vehicle_spacing = avg_vehicle_spacing
+#function for priority calculation
 
-    # Section 1 : Density Calculation
-    def calculate_density(self, vehicles, road_length, lane_count):
-        weighted_count = sum(
-            VEHICLE_WEIGHTS.get(
-                vehicle.get("vehicle_type"),
-                1.0
-            )
-            for vehicle in vehicles
-        )
-        theoretical_capacity = (
-            road_length * lane_count
-        ) / self.avg_vehicle_spacing
-        if theoretical_capacity <= 0:
-            return 0
-        density = weighted_count / theoretical_capacity
-        return min(round(density, 3), 1.0)
-        
-    # Section 2 : Queue Length Calculation
-    def calculate_queue_length(self, vehicles):
-        queue_length = 0
-        for vehicle in vehicles:
-            if vehicle.get("speed", 0) < 2:
-                queue_length += VEHICLE_LENGTHS.get(
-                    vehicle.get("vehicle_type"),
-                    4.5
-                )
-        return round(queue_length, 2)
+def cal_priority(density, queue_length, waiting_time):
 
-    # Section 3 : Waiting Time Calculation
-    def calculate_waiting_time(
-        self,
-        vehicles,
-        current_time
-    ):
-        if not vehicles:
-            return 0
-        waiting_times = []
-        for vehicle in vehicles:
-            arrival_time = vehicle.get(
-                "arrival_time",
-                current_time
-            )
-            waiting_times.append(
-                max(current_time - arrival_time, 0)
-            )
-        return round(
-            sum(waiting_times) /
-            len(waiting_times),
-            2
-        )
+    normalized_density = density / 100
+    normalized_queue = queue_length / MAX_QUEUE
+    normalized_waiting = waiting_time / MAX_WAIT
 
-    # Section 4 : Congestion Score Calculations
-    def calculate_congestion_score(
-        self,
-        density,
-        queue_ratio,
-        wait_ratio
-    ):
-        score = (
-            0.4 * density +
-            0.3 * queue_ratio +
-            0.3 * wait_ratio
-        )
-        return round(score, 3)
+    priority = (
+        0.4 * normalized_density +
+        0.4 * normalized_queue +
+        0.2 * normalized_waiting
+    )
 
-    # Section 5 : Traffic Classification
-    def classify_traffic(self, score):
-        if score < 0.25:
-            return "LOW"
+    return priority
 
-        elif score < 0.50:
-            return "MEDIUM"
+#function for calculating green time
 
-        elif score < 0.75:
-            return "HIGH"
+def cal_green_time(priority):
 
-        return "SEVERE"
+    green_time = MIN_GREEN + (MAX_GREEN - MIN_GREEN) * priority
+    return green_time
 
-    def analyze(
-        self,
-        roads_data,
-        current_time
-    ):
+#priority calculation for each direction
+def decide_signal(traffic_data):
 
-        results = {}
-        road_waiting_times = {}
+    priorities = {}
+    for direction, data in traffic_data.items():
 
-        for road_name, road in roads_data.items():
+        priority = cal_priority(data["density"], data["queue_length"], data["waiting_time"])
+        priorities[direction] = priority
 
-            road_waiting_times[road_name] = (
-                self.calculate_waiting_time(
-                    road.get("vehicles", []),
-                    current_time
-                )
-            )
+    #selecting signal of highest priority
 
-        max_wait = max(
-            road_waiting_times.values(),
-            default=0
-        )
+    selected_direction = max(priorities, key=priorities.get) 
 
-        for road_name, road in roads_data.items():
+    selected_priority = priorities[selected_direction]
 
-            vehicles = road.get(
-                "vehicles",
-                []
-            )
+    #calculating green time for highest priority
 
-            road_length = road.get(
-                "road_length",
-                0
-            )
+    green_time = cal_green_time(selected_priority)
 
-            lane_count = road.get(
-                "lane_count",
-                1
-            )
+    #showing the signal state
 
-            density = self.calculate_density(
-                vehicles,
-                road_length,
-                lane_count
-            )
+    signal_state = {}
+    for direction in traffic_data:
+        if direction == selected_direction:
+            signal_state[direction] = "GREEN"
+        else:
+            signal_state[direction] = "RED"
 
-            queue_length = (
-                self.calculate_queue_length(
-                    vehicles
-                )
-            )
+    return selected_direction, green_time, priorities, signal_state
 
-            avg_wait = road_waiting_times[
-                road_name
-            ]
+traffic_scenarios = [
 
-            queue_ratio = min(
-                (
-                    queue_length /
-                    road_length
-                ) if road_length else 0,
-                1.0
-            )
+    {
+        "North": {
+            "density": 80,
+            "queue_length": 15,
+            "waiting_time": 20
+        },
+        "East": {
+            "density": 40,
+            "queue_length": 5,
+            "waiting_time": 10
+        },
+        "South": {
+            "density": 30,
+            "queue_length": 3,
+            "waiting_time": 5
+        },
+        "West": {
+            "density": 20,
+            "queue_length": 2,
+            "waiting_time": 4
+        }
+    },
 
-            wait_ratio = (
-                avg_wait / max_wait
-            ) if max_wait else 0
+    {
+        "North": {
+            "density": 30,
+            "queue_length": 5,
+            "waiting_time": 10
+        },
+        "East": {
+            "density": 90,
+            "queue_length": 18,
+            "waiting_time": 25
+        },
+        "South": {
+            "density": 40,
+            "queue_length": 5,
+            "waiting_time": 8
+        },
+        "West": {
+            "density": 20,
+            "queue_length": 2,
+            "waiting_time": 5
+        }
+    },
 
-            priority_score = (
-                self.calculate_congestion_score(
-                    density,
-                    queue_ratio,
-                    wait_ratio
-                )
-            )
+    {
+        "North": {
+            "density": 20,
+            "queue_length": 2,
+            "waiting_time": 5
+        },
+        "East": {
+            "density": 30,
+            "queue_length": 4,
+            "waiting_time": 8
+        },
+        "South": {
+            "density": 90,
+            "queue_length": 18,
+            "waiting_time": 30
+        },
+        "West": {
+            "density": 20,
+            "queue_length": 2,
+            "waiting_time": 5
+        }
+    }
+]
+for traffic_data in traffic_scenarios:
+    direction, green_time, priorities, signal_state = decide_signal(traffic_data)
 
-            results[road_name] = {
-                "priority_score":
-                    priority_score,
-
-                "traffic_class":
-                    self.classify_traffic(
-                        priority_score
-                    ),
-
-                "density":
-                    density,
-
-                "queue_length_m":
-                    queue_length,
-
-                "avg_waiting_time_s":
-                    avg_wait
-            }
-
-        return results
+    print("Priorities: ", priorities)
+    print("GREEN: ", direction)
+    print("Green Time: ", green_time)
+    print("Signal_state", signal_state)
+    print("\n")
