@@ -60,18 +60,6 @@ Current Tables:
 
 ---
 
-## Workflow
-
-models.py
-    ↓
-
-database.py
-    ↓
-
-PostgreSQL Tables Created
-
----
-
 ## Future Scope
 
 Additional models can be added without modifying the connection logic.
