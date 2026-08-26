@@ -1,0 +1,263 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #07111f;
+  color: #f5f7fa;
+}
+
+.dashboard {
+  min-height: 100vh;
+  padding: 20px;
+  background: linear-gradient(135deg, #07111f, #0b1727);
+}
+
+/* HEADER */
+
+.dashboard-header {
+  text-align: center;
+  padding: 25px;
+  margin-bottom: 20px;
+  background: #101d2d;
+  border: 1px solid #31445b;
+  border-radius: 16px;
+}
+
+.dashboard-header h1 {
+  font-size: 42px;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.dashboard-header p {
+  font-size: 20px;
+  color: #d5dce5;
+}
+
+/* SECTIONS */
+
+.dashboard-section {
+  background: #101d2d;
+  border: 1px solid #31445b;
+  border-radius: 16px;
+  padding: 25px;
+  margin-bottom: 18px;
+}
+
+.dashboard-section h2 {
+  text-align: center;
+  font-size: 28px;
+  color: #63a4ff;
+  margin-bottom: 22px;
+  font-weight: 800;
+}
+
+.dashboard-section h2 span {
+  margin-right: 8px;
+}
+
+/* SIGNALS */
+
+.signal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+
+.signal-card {
+  background: #172535;
+  border: 1px solid #405269;
+  border-radius: 14px;
+  padding: 25px 15px;
+  text-align: center;
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.signal-card h3 {
+  font-size: 24px;
+  margin-bottom: 15px;
+  color: #ffffff;
+}
+
+.light {
+  font-size: 58px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.signal-card strong {
+  font-size: 22px;
+}
+
+.signal-card strong.green {
+  color: #39e75f;
+}
+
+.signal-card strong.red {
+  color: #ff4438;
+}
+
+.signal-card p {
+  margin-top: 8px;
+  font-size: 17px;
+  color: #e1e7ee;
+}
+
+/* STATISTICS */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+
+.stat-card {
+  background: #172535;
+  border: 1px solid #405269;
+  border-radius: 14px;
+  padding: 25px;
+  text-align: center;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.stat-card span {
+  font-size: 20px;
+  color: #f1f4f8;
+  margin-bottom: 12px;
+}
+
+.stat-card strong {
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.blue-value {
+  color: #6fa8ff;
+}
+
+.purple-value {
+  color: #a875ff;
+}
+
+.yellow-value {
+  color: #ffd447;
+}
+
+.cyan-value {
+  color: #55e6ef;
+}
+
+/* TRAFFIC VISUALIZATION */
+
+.visualization-section {
+  padding-bottom: 30px;
+}
+
+.traffic-visualization {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.road-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+
+.road-label span {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.road-label strong {
+  color: #ffffff;
+}
+
+.traffic-bar {
+  height: 22px;
+  width: 100%;
+  background: #263342;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.traffic-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #25d64f, #43e45f);
+  border-radius: 20px;
+  box-shadow: 0 0 12px rgba(45, 220, 80, 0.45);
+}
+
+/* FOOTER */
+
+.dashboard-footer {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background: #101d2d;
+  border: 1px solid #31445b;
+  border-radius: 12px;
+  padding: 16px;
+  color: #e1e7ee;
+  font-size: 15px;
+}
+
+.dashboard-footer strong {
+  color: #43e45f;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+  .signal-grid,
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dashboard-header h1 {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard {
+    padding: 10px;
+  }
+
+  .signal-grid,
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-header h1 {
+    font-size: 27px;
+  }
+
+  .dashboard-header p {
+    font-size: 16px;
+  }
+
+  .dashboard-section h2 {
+    font-size: 23px;
+  }
+
+  .dashboard-footer {
+    flex-direction: column;
+    gap: 10px;
+  }
+}
