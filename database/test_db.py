@@ -6,10 +6,8 @@ from crud import (
     get_all_traffic_metrics,
     get_signal_history
 )
-
-from traffic_analysis import TrafficAnalyzer
-from signal_optimization import decide_signal
-
+from traffic_analysis.traffic_analysis import TrafficAnalyzer
+from signal_optimization.signal_optimization import decide_signal
 
 # Sample roads_data
 # Later this will come from Member 2 simulation
