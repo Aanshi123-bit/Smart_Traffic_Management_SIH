@@ -32,6 +32,10 @@ class TrafficMetric(Base):
         nullable = False
     )
 
+    vehicle_count = Column(
+        Integer,
+        default = 0
+    )
     density = Column(
         Float,
         nullable = False
