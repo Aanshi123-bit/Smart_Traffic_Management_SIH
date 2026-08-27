@@ -175,7 +175,7 @@ class TrafficAnalyzer:
             )
 
             results[road_name] = {
-
+        
                 "priority_score":
                     priority_score,
 
