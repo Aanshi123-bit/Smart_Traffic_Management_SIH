@@ -5,7 +5,7 @@ from models import Base
 
 # PostgreSQL Connection URL
 DATABASE_URL = (
-    "postgresql://postgres:aanshi@localhost:5432/smart_traffic_db"
+    "postgresql://postgres:Aanshi@localhost:5432/smart_traffic_db"
 )
 
 # Engine Creation
