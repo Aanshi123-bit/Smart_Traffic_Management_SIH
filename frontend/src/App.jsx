@@ -76,52 +76,61 @@ function App() {
     Math.round(((fixedQueue - traffic.queue) / fixedQueue) * 100)
   );
 
+  // Converts road counts into the common dashboard data shape.
+  // Later, FastAPI/YOLO data can be passed through this same function.
+  const updateDashboardData = (newRoadTraffic) => {
+    const totalVehicles = newRoadTraffic.reduce(
+      (sum, road) => sum + road.vehicles,
+      0
+    );
+
+    const averageVehicles = Math.round(
+      totalVehicles / newRoadTraffic.length
+    );
+
+    let density = "LOW";
+
+    if (averageVehicles >= 38) {
+      density = "HIGH";
+    } else if (averageVehicles >= 23) {
+      density = "MEDIUM";
+    }
+
+    setRoadTraffic(newRoadTraffic);
+
+    setTraffic({
+      vehicles: totalVehicles,
+      density,
+      queue: Math.floor(averageVehicles * 0.55),
+      waiting: Math.floor(averageVehicles * 0.9),
+    });
+  };
+
+  // Temporary source while the team's FastAPI backend is pending.
+  // Later this function can fetch road counts from the API instead.
+  const getTrafficData = () => [
+    {
+      name: "Road 1",
+      vehicles: Math.floor(Math.random() * 46) + 10,
+    },
+    {
+      name: "Road 2",
+      vehicles: Math.floor(Math.random() * 46) + 10,
+    },
+    {
+      name: "Road 3",
+      vehicles: Math.floor(Math.random() * 46) + 10,
+    },
+    {
+      name: "Road 4",
+      vehicles: Math.floor(Math.random() * 46) + 10,
+    },
+  ];
+
   useEffect(() => {
     const interval = setInterval(() => {
-      const newRoadTraffic = [
-        {
-          name: "Road 1",
-          vehicles: Math.floor(Math.random() * 46) + 10,
-        },
-        {
-          name: "Road 2",
-          vehicles: Math.floor(Math.random() * 46) + 10,
-        },
-        {
-          name: "Road 3",
-          vehicles: Math.floor(Math.random() * 46) + 10,
-        },
-        {
-          name: "Road 4",
-          vehicles: Math.floor(Math.random() * 46) + 10,
-        },
-      ];
-
-      const totalVehicles = newRoadTraffic.reduce(
-        (sum, road) => sum + road.vehicles,
-        0
-      );
-
-      const averageVehicles = Math.round(
-        totalVehicles / newRoadTraffic.length
-      );
-
-      let density = "LOW";
-
-      if (averageVehicles >= 38) {
-        density = "HIGH";
-      } else if (averageVehicles >= 23) {
-        density = "MEDIUM";
-      }
-
-      setRoadTraffic(newRoadTraffic);
-
-      setTraffic({
-        vehicles: totalVehicles,
-        density,
-        queue: Math.floor(averageVehicles * 0.55),
-        waiting: Math.floor(averageVehicles * 0.9),
-      });
+      const newRoadTraffic = getTrafficData();
+      updateDashboardData(newRoadTraffic);
     }, 3000);
 
     return () => clearInterval(interval);
