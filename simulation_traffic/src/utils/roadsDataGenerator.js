@@ -1,5 +1,5 @@
 export const roadsDataGenerator = (vehicles) => {
-  const directions = ['North', 'South', 'East', 'West'];
+  const directions = ['north', 'south', 'east', 'west'];
   const formattedData = {};
 
   directions.forEach((dir) => {
@@ -7,7 +7,7 @@ export const roadsDataGenerator = (vehicles) => {
       road_length: 300,
       lane_count: 2,
       vehicles: vehicles
-        .filter((v) => v.road === dir)
+        .filter((v) => v.road.toLowerCase() === dir)
         .map(({ vehicle_id, vehicle_type, road, lane, direction, x, y, speed, arrival_time, hasCrossedJunction }) => ({
           vehicle_id,
           vehicle_type,

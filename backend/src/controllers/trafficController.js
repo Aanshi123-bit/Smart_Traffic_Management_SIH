@@ -26,7 +26,7 @@ const createTrafficMetric = async (req, res) => {
 
 const getTrafficMetrics = async (req, res) => {
     try {
-        const trafficMetrics = await TrafficMetric.find();
+        const trafficMetrics = await TrafficMetric.find().sort({ createdAt: -1 }).limit(4)
 
         res.status(200).json({
             success: true,
@@ -96,8 +96,26 @@ const analyzeTrafficData = async (req, res) => {
     }
 }
 
+const getSignalHistory = async (req, res) => {
+  try {
+    const signalHistory = await SignalHistory.find()
+      .sort({ createdAt: -1 })
+
+    res.status(200).json({
+      success: true,
+      data: signalHistory
+    })
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message
+    })
+  }
+}
+
 module.exports = {
     createTrafficMetric,
     getTrafficMetrics,
-    analyzeTrafficData
+    analyzeTrafficData,
+    getSignalHistory
 }
