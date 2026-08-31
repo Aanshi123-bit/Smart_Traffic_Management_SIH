@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BrainCircuit,
   CarFront,
-  ChartNoAxesColumnIncreasing,
   Clock3,
   Database,
   Radio,
@@ -14,528 +13,985 @@ import {
 
 import "./App.css";
 
-function App() {
-  const [traffic, setTraffic] = useState({
-    vehicles: 120,
-    density: "MEDIUM",
-    queue: 14,
-    waiting: 24,
-  });
+const API_URL = "http://localhost:4000";
 
-  const [roadTraffic, setRoadTraffic] = useState([
-    { name: "Road 1", vehicles: 32 },
-    { name: "Road 2", vehicles: 24 },
-    { name: "Road 3", vehicles: 41 },
-    { name: "Road 4", vehicles: 23 },
+const ROADS = ["North", "East", "South", "West"];
+
+const emptySignals = {
+  North: "RED",
+  East: "RED",
+  South: "RED",
+  West: "RED",
+};
+
+function App() {
+  const [traffic, setTraffic] = useState([]);
+  const [signalHistory, setSignalHistory] = useState([]);
+
+  const [connected, setConnected] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState(null);
+
+  // Displayed signal state
+  const [displayRoad, setDisplayRoad] = useState(null);
+  const [displayPhase, setDisplayPhase] = useState("RED");
+  const [remainingTime, setRemainingTime] = useState(0);
+
+  // --------------------------------------------------
+  // FETCH DATA FROM BACKEND
+  // --------------------------------------------------
+
+  useEffect(() => {
+    let stopped = false;
+    let fetching = false;
+
+    const fetchData = async () => {
+      if (fetching) return;
+
+      fetching = true;
+
+      try {
+        const [trafficResponse, signalResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/api/traffic`, {
+              cache: "no-store",
+            }),
+
+            fetch(`${API_URL}/api/traffic/signals`, {
+              cache: "no-store",
+            }),
+          ]);
+
+        const trafficResult =
+          await trafficResponse.json();
+
+        const signalResult =
+          await signalResponse.json();
+
+        if (stopped) return;
+
+        if (
+          trafficResult.success &&
+          Array.isArray(trafficResult.data)
+        ) {
+          setTraffic(trafficResult.data);
+        }
+
+        if (
+          signalResult.success &&
+          Array.isArray(signalResult.data)
+        ) {
+          setSignalHistory(signalResult.data);
+        }
+
+        setConnected(true);
+        setLastUpdate(new Date());
+      } catch (error) {
+        console.error(
+          "Dashboard data error:",
+          error
+        );
+
+        if (!stopped) {
+          setConnected(false);
+        }
+      } finally {
+        fetching = false;
+      }
+    };
+
+    fetchData();
+
+    // Read backend continuously
+    const interval = setInterval(
+      fetchData,
+      100
+    );
+
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+    };
+  }, []);
+
+  // --------------------------------------------------
+  // LATEST SIGNAL
+  // --------------------------------------------------
+
+  const latestSignal =
+    signalHistory.length > 0
+      ? signalHistory[0]
+      : null;
+
+  const backendRoad =
+    latestSignal?.greenRoad
+      ? latestSignal.greenRoad.toLowerCase()
+      : null;
+
+  const greenTime =
+    Number(latestSignal?.greenTime) || 10;
+
+  // --------------------------------------------------
+  // SIGNAL SEQUENCE
+  //
+  // GREEN
+  //   ↓
+  // YELLOW for 2 seconds
+  //   ↓
+  // RED
+  //
+  // The next GREEN comes from the backend.
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!backendRoad) {
+      return;
+    }
+
+    // Start a new sequence only when the
+    // backend selects a different road.
+    if (backendRoad === displayRoad) {
+      return;
+    }
+
+    setDisplayRoad(backendRoad);
+    setDisplayPhase("GREEN");
+    setRemainingTime(greenTime);
+
+    let secondsLeft = greenTime;
+
+    const countdown = setInterval(() => {
+      secondsLeft -= 1;
+
+      if (secondsLeft > 0) {
+        setRemainingTime(secondsLeft);
+      }
+    }, 1000);
+
+    const yellowTimer = setTimeout(() => {
+      setDisplayPhase("YELLOW");
+      setRemainingTime(2);
+    }, greenTime * 1000);
+
+    const redTimer = setTimeout(() => {
+      setDisplayPhase("RED");
+      setRemainingTime(0);
+    }, (greenTime + 2) * 1000);
+
+    return () => {
+      clearInterval(countdown);
+      clearTimeout(yellowTimer);
+      clearTimeout(redTimer);
+    };
+  }, [
+    backendRoad,
+    latestSignal?.createdAt,
   ]);
 
-  const [signalTime, setSignalTime] = useState(35);
+  // --------------------------------------------------
+  // SIGNAL DISPLAY
+  // --------------------------------------------------
 
-  const busiestRoad = roadTraffic.reduce((busiest, road) =>
-    road.vehicles > busiest.vehicles ? road : busiest
-  );
+  const signals = useMemo(() => {
+    const result = {
+      ...emptySignals,
+    };
 
-  const greenDuration =
-    busiestRoad.vehicles >= 40
-      ? 35
-      : busiestRoad.vehicles >= 25
-      ? 25
-      : 15;
+    if (!displayRoad) {
+      return result;
+    }
 
-  const congestionScore = Math.min(
-    Math.round((busiestRoad.vehicles / 55) * 100),
-    100
-  );
+    const roadName = ROADS.find(
+      (road) =>
+        road.toLowerCase() ===
+        displayRoad
+    );
 
-  const decisionDensity =
-    busiestRoad.vehicles >= 40
-      ? "HIGH"
-      : busiestRoad.vehicles >= 25
-      ? "MEDIUM"
-      : "LOW";
+    if (!roadName) {
+      return result;
+    }
 
-  // Simulation-based comparison only.
-  // These values are estimates derived from the same simulated traffic load.
-  const fixedGreenDuration = 30;
-  const fixedWaiting = Math.max(
-    Math.round(traffic.waiting * 1.45),
-    traffic.waiting + 6
-  );
-  const fixedQueue = Math.max(
-    Math.round(traffic.queue * 1.35),
-    traffic.queue + 3
-  );
+    result[roadName] = displayPhase;
 
-  const waitingImprovement = Math.max(
-    0,
-    Math.round(((fixedWaiting - traffic.waiting) / fixedWaiting) * 100)
-  );
+    return result;
+  }, [
+    displayRoad,
+    displayPhase,
+  ]);
 
-  const queueImprovement = Math.max(
-    0,
-    Math.round(((fixedQueue - traffic.queue) / fixedQueue) * 100)
-  );
+  // --------------------------------------------------
+  // ROAD TRAFFIC
+  // --------------------------------------------------
 
-  // Converts road counts into the common dashboard data shape.
-  // Later, FastAPI/YOLO data can be passed through this same function.
-  const updateDashboardData = (newRoadTraffic) => {
-    const totalVehicles = newRoadTraffic.reduce(
-      (sum, road) => sum + road.vehicles,
+  const roadTraffic = ROADS.map((road) => {
+    const metric = traffic.find(
+      (item) =>
+        item.road?.toLowerCase() ===
+        road.toLowerCase()
+    );
+
+    return {
+      road,
+
+      vehicleCount:
+        Number(metric?.vehicleCount) || 0,
+
+      density:
+        metric?.density || "LOW",
+
+      queueLength:
+        Number(metric?.queueLength) || 0,
+
+      waitingTime:
+        Number(metric?.waitingTime) || 0,
+
+      priorityScore:
+        Number(metric?.priorityScore) || 0,
+
+      trafficClass:
+        metric?.trafficClass || "LOW",
+    };
+  });
+
+  // --------------------------------------------------
+  // TOTAL VEHICLES
+  // --------------------------------------------------
+
+  const totalVehicles =
+    roadTraffic.reduce(
+      (total, road) =>
+        total + road.vehicleCount,
       0
     );
 
-    const averageVehicles = Math.round(
-      totalVehicles / newRoadTraffic.length
-    );
+  // --------------------------------------------------
+  // BUSIEST ROAD
+  // --------------------------------------------------
 
-    let density = "LOW";
-
-    if (averageVehicles >= 38) {
-      density = "HIGH";
-    } else if (averageVehicles >= 23) {
-      density = "MEDIUM";
-    }
-
-    setRoadTraffic(newRoadTraffic);
-
-    setTraffic({
-      vehicles: totalVehicles,
-      density,
-      queue: Math.floor(averageVehicles * 0.55),
-      waiting: Math.floor(averageVehicles * 0.9),
-    });
-  };
-
-  // Temporary source while the team's FastAPI backend is pending.
-  // Later this function can fetch road counts from the API instead.
-  const getTrafficData = () => [
-    {
-      name: "Road 1",
-      vehicles: Math.floor(Math.random() * 46) + 10,
-    },
-    {
-      name: "Road 2",
-      vehicles: Math.floor(Math.random() * 46) + 10,
-    },
-    {
-      name: "Road 3",
-      vehicles: Math.floor(Math.random() * 46) + 10,
-    },
-    {
-      name: "Road 4",
-      vehicles: Math.floor(Math.random() * 46) + 10,
-    },
-  ];
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const newRoadTraffic = getTrafficData();
-      updateDashboardData(newRoadTraffic);
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSignalTime((previousTime) => {
-        if (previousTime <= 1) {
-          return greenDuration;
+  const busiestRoad =
+    roadTraffic.reduce(
+      (current, road) => {
+        if (
+          road.vehicleCount >
+          current.vehicleCount
+        ) {
+          return road;
         }
 
-        return previousTime - 1;
-      });
-    }, 1000);
+        return current;
+      },
+      {
+        road: "None",
+        vehicleCount: 0,
+      }
+    );
 
-    return () => clearInterval(timer);
-  }, [greenDuration]);
+  // --------------------------------------------------
+  // OVERALL DENSITY
+  // --------------------------------------------------
 
-  const signals = roadTraffic.map((road) => ({
-    road: road.name,
-    status: road.name === busiestRoad.name ? "GREEN" : "RED",
-    time: road.name === busiestRoad.name ? signalTime : null,
-  }));
+  let overallDensity = "LOW";
 
-  const roads = roadTraffic.map((road) => ({
-    ...road,
-    width: `${Math.min((road.vehicles / 55) * 100, 100)}%`,
-  }));
+  if (totalVehicles >= 25) {
+    overallDensity = "HIGH";
+  } else if (totalVehicles >= 10) {
+    overallDensity = "MEDIUM";
+  }
 
-  const currentTime = new Date().toLocaleTimeString();
+  // --------------------------------------------------
+  // UPDATE TIME
+  // --------------------------------------------------
+
+  const updateTime = lastUpdate
+    ? lastUpdate.toLocaleTimeString()
+    : "--:--:--";
+
+  // --------------------------------------------------
+  // RENDER
+  // --------------------------------------------------
 
   return (
     <div className="app-shell">
+
       <main className="dashboard">
+
+        {/* HEADER */}
+
         <header className="dashboard-header">
+
           <div className="brand-area">
-            <div className="traffic-logo">🚦</div>
+
+            <div className="traffic-logo">
+              🚦
+            </div>
 
             <div>
               <h1>
-                SMART TRAFFIC <span>MANAGEMENT</span>
+                SMART TRAFFIC{" "}
+                <span>MANAGEMENT</span>
               </h1>
 
-              <p>Adaptive Traffic Signal Control</p>
+              <p>
+                Adaptive Traffic Signal Control
+              </p>
             </div>
+
           </div>
 
           <div className="header-status">
+
             <div className="status-box">
               <small>SYSTEM</small>
-              <strong className="green-text">● ACTIVE</strong>
+
+              <strong
+                className={
+                  connected
+                    ? "green-text"
+                    : "red-text"
+                }
+              >
+                {connected
+                  ? "● ACTIVE"
+                  : "● OFFLINE"}
+              </strong>
             </div>
 
             <div className="status-box">
               <small>MODE</small>
-              <strong>ADAPTIVE</strong>
+
+              <strong>
+                LIVE
+              </strong>
             </div>
 
             <div className="status-box">
               <small>DATA SOURCE</small>
-              <strong className="cyan-text">SIMULATION</strong>
+
+              <strong className="cyan-text">
+                BACKEND
+              </strong>
             </div>
 
             <div className="status-box live-box">
-              <small>LAST UPDATE</small>
-              <strong>{currentTime}</strong>
-              <span>● LIVE</span>
+              <small>
+                LAST UPDATE
+              </small>
+
+              <strong>
+                {updateTime}
+              </strong>
+
+              {connected && (
+                <span>
+                  ● LIVE
+                </span>
+              )}
             </div>
+
           </div>
+
         </header>
 
+        {/* TOP METRICS */}
+
         <section className="top-metrics">
+
           <div className="top-metric">
+
             <Activity size={21} />
 
             <div>
-              <small>CITY TRAFFIC</small>
-              <strong>{traffic.density}</strong>
+              <small>
+                CITY TRAFFIC
+              </small>
+
+              <strong>
+                {overallDensity}
+              </strong>
             </div>
+
           </div>
 
           <div className="top-metric">
+
             <CarFront size={21} />
 
             <div>
-              <small>VEHICLES</small>
-              <strong>{traffic.vehicles}</strong>
+              <small>
+                VEHICLES
+              </small>
+
+              <strong>
+                {totalVehicles}
+              </strong>
             </div>
+
           </div>
 
           <div className="top-metric">
+
             <BrainCircuit size={21} />
 
             <div>
-              <small>DECISION ENGINE</small>
-              <strong>ACTIVE</strong>
+              <small>
+                ACTIVE ROAD
+              </small>
+
+              <strong>
+                {displayRoad
+                  ? displayRoad.toUpperCase()
+                  : "NONE"}
+              </strong>
             </div>
+
           </div>
 
           <div className="top-metric">
+
             <Timer size={21} />
 
             <div>
-              <small>GREEN TIME</small>
-              <strong>{greenDuration}s</strong>
+              <small>
+                SIGNAL
+              </small>
+
+              <strong>
+                {displayPhase}
+              </strong>
             </div>
+
           </div>
+
         </section>
 
+        {/* SIGNAL CONTROL */}
+
         <section className="dashboard-section">
+
           <div className="section-heading">
+
             <span>›</span>
-            <h2>SIGNAL CONTROL</h2>
-            <div className="heading-lines"></div>
+
+            <h2>
+              SIGNAL CONTROL
+            </h2>
+
+            <div className="heading-lines" />
+
           </div>
 
           <div className="signal-grid">
-            {signals.map((signal) => (
-              <div
-                key={signal.road}
-                className={`signal-card ${signal.status.toLowerCase()}`}
-              >
-                <h3>{signal.road.toUpperCase()}</h3>
 
+            {ROADS.map((road) => {
+
+              const status =
+                signals[road];
+
+              const isActive =
+                displayRoad ===
+                road.toLowerCase();
+
+              return (
                 <div
-                  className={`signal-light ${signal.status.toLowerCase()}`}
+                  key={road}
+                  className={
+                    `signal-card ${
+                      status.toLowerCase()
+                    }`
+                  }
                 >
-                  <div className="signal-core"></div>
+
+                  <h3>
+                    {road.toUpperCase()}
+                  </h3>
+
+                  <div
+                    className={
+                      `signal-light ${
+                        status.toLowerCase()
+                      }`
+                    }
+                  >
+                    <div className="signal-core" />
+                  </div>
+
+                  <strong>
+                    {status}
+                  </strong>
+
+                  {isActive &&
+                  status === "GREEN" && (
+                    <p>
+                      {remainingTime}s remaining
+                    </p>
+                  )}
+
+                  {isActive &&
+                  status === "YELLOW" && (
+                    <p>
+                      Changing
+                    </p>
+                  )}
+
+                  {!isActive && (
+                    <p className="muted-text">
+                      Waiting
+                    </p>
+                  )}
+
                 </div>
+              );
 
-                <strong>{signal.status}</strong>
+            })}
 
-                {signal.time ? (
-                  <p>{signal.time}s remaining</p>
-                ) : (
-                  <p className="muted-text">Waiting</p>
-                )}
-
-                <div className="signal-wave"></div>
-              </div>
-            ))}
           </div>
+
         </section>
 
+        {/* MAIN GRID */}
+
         <div className="main-grid">
+
+          {/* TRAFFIC STATISTICS */}
+
           <section className="dashboard-section">
+
             <div className="section-heading">
+
               <span>›</span>
-              <h2>TRAFFIC STATISTICS</h2>
-              <div className="heading-lines"></div>
+
+              <h2>
+                TRAFFIC STATISTICS
+              </h2>
+
+              <div className="heading-lines" />
+
             </div>
 
             <div className="stats-grid">
-              <div className="stat-card vehicles-card">
+
+              <div className="stat-card">
+
                 <div className="stat-icon">
                   <CarFront size={36} />
                 </div>
 
-                <strong>{traffic.vehicles}</strong>
-                <span>VEHICLES</span>
-                <small>Total Count</small>
+                <strong>
+                  {totalVehicles}
+                </strong>
+
+                <span>
+                  VEHICLES
+                </span>
+
+                <small>
+                  Latest backend count
+                </small>
+
               </div>
 
-              <div className="stat-card density-card">
+              <div className="stat-card">
+
                 <div className="stat-icon">
-                  <ChartNoAxesColumnIncreasing size={36} />
+                  <Activity size={36} />
                 </div>
 
-                <strong>{traffic.density}</strong>
-                <span>DENSITY</span>
-                <small>Traffic Level</small>
+                <strong>
+                  {overallDensity}
+                </strong>
+
+                <span>
+                  DENSITY
+                </span>
+
+                <small>
+                  Current traffic
+                </small>
+
               </div>
 
-              <div className="stat-card queue-card">
+              <div className="stat-card">
+
                 <div className="stat-icon">
                   <Route size={36} />
                 </div>
 
-                <strong>{traffic.queue}</strong>
-                <span>QUEUE LENGTH</span>
-                <small>Vehicles</small>
+                <strong>
+                  {busiestRoad.road.toUpperCase()}
+                </strong>
+
+                <span>
+                  BUSIEST ROAD
+                </span>
+
+                <small>
+                  {busiestRoad.vehicleCount} vehicles
+                </small>
+
               </div>
 
-              <div className="stat-card waiting-card">
+              <div className="stat-card">
+
                 <div className="stat-icon">
                   <Timer size={36} />
                 </div>
 
-                <strong>{traffic.waiting}s</strong>
-                <span>WAITING TIME</span>
-                <small>Average</small>
+                <strong>
+                  {greenTime}s
+                </strong>
+
+                <span>
+                  GREEN TIME
+                </span>
+
+                <small>
+                  Latest backend decision
+                </small>
+
               </div>
+
             </div>
+
           </section>
 
+          {/* TRAFFIC VISUALIZATION */}
+
           <section className="dashboard-section">
+
             <div className="section-heading">
+
               <span>›</span>
-              <h2>TRAFFIC VISUALIZATION</h2>
-              <div className="heading-lines"></div>
+
+              <h2>
+                TRAFFIC VISUALIZATION
+              </h2>
+
+              <div className="heading-lines" />
+
             </div>
 
             <div className="traffic-visualization">
-              {roads.map((road, index) => (
-                <div
-                  className={`road road-${index + 1}`}
-                  key={road.name}
-                >
-                  <div className="road-icon">
-                    <CarFront size={20} />
+
+              {roadTraffic.map((road) => {
+
+                const width =
+                  Math.min(
+                    road.vehicleCount * 10,
+                    100
+                  );
+
+                return (
+                  <div
+                    className="road"
+                    key={road.road}
+                  >
+
+                    <div className="road-icon">
+                      <CarFront size={20} />
+                    </div>
+
+                    <span>
+                      {road.road}
+                    </span>
+
+                    <div className="traffic-bar">
+
+                      <div
+                        className="traffic-fill"
+                        style={{
+                          width:
+                            `${width}%`,
+                        }}
+                      />
+
+                    </div>
+
+                    <strong>
+                      {road.vehicleCount}
+                    </strong>
+
                   </div>
+                );
 
-                  <span>{road.name}</span>
+              })}
 
-                  <div className="traffic-bar">
-                    <div
-                      className="traffic-fill"
-                      style={{
-                        width: road.width,
-                      }}
-                    ></div>
-                  </div>
-
-                  <strong>{road.vehicles}</strong>
-                </div>
-              ))}
             </div>
+
           </section>
+
         </div>
 
+        {/* DECISION ENGINE */}
+
         <section className="dashboard-section decision-section">
+
           <div className="section-heading">
+
             <span>›</span>
-            <h2>ADAPTIVE DECISION ENGINE</h2>
-            <div className="heading-lines"></div>
+
+            <h2>
+              ADAPTIVE DECISION ENGINE
+            </h2>
+
+            <div className="heading-lines" />
+
           </div>
 
           <div className="decision-layout">
+
             <div className="ai-core">
+
               <div className="ai-core-icon">
                 <BrainCircuit size={52} />
               </div>
 
               <div>
-                <small>DECISION ENGINE</small>
 
-                <h3>Adaptive Control Active</h3>
+                <small>
+                  LATEST BACKEND DECISION
+                </small>
+
+                <h3>
+                  {displayRoad
+                    ? displayRoad.toUpperCase()
+                    : "NONE"}
+                </h3>
 
                 <p>
-                  Signal priority is calculated from the
-                  simulated traffic load.
+                  Signal decision received
+                  from the existing backend.
                 </p>
+
               </div>
+
             </div>
 
             <div className="decision-grid">
+
               <div className="decision-card">
-                <small>PRIORITY ROAD</small>
-                <strong>{busiestRoad.name}</strong>
+
+                <small>
+                  SELECTED ROAD
+                </small>
+
+                <strong>
+                  {displayRoad
+                    ? displayRoad.toUpperCase()
+                    : "NONE"}
+                </strong>
+
               </div>
 
               <div className="decision-card">
-                <small>TRAFFIC LOAD</small>
-                <strong>{decisionDensity}</strong>
+
+                <small>
+                  CURRENT PHASE
+                </small>
+
+                <strong>
+                  {displayPhase}
+                </strong>
+
               </div>
 
               <div className="decision-card">
-                <small>GREEN DURATION</small>
-                <strong>{greenDuration}s</strong>
+
+                <small>
+                  GREEN TIME
+                </small>
+
+                <strong>
+                  {greenTime}s
+                </strong>
+
               </div>
 
               <div className="decision-card">
-                <small>CONGESTION SCORE</small>
-                <strong>{congestionScore}%</strong>
+
+                <small>
+                  PRIORITY SCORE
+                </small>
+
+                <strong>
+                  {latestSignal?.priority ?? 0}
+                </strong>
+
               </div>
+
             </div>
+
           </div>
+
         </section>
 
-        <section className="dashboard-section comparison-section">
+        {/* ROAD DETAILS */}
+
+        <section className="dashboard-section">
+
           <div className="section-heading">
+
             <span>›</span>
-            <h2>FIXED VS ADAPTIVE PERFORMANCE</h2>
-            <div className="heading-lines"></div>
+
+            <h2>
+              ROAD DETAILS
+            </h2>
+
+            <div className="heading-lines" />
+
           </div>
 
-          <div className="comparison-note">
-            SIMULATION-BASED ESTIMATE • SAME CURRENT TRAFFIC LOAD
+          <div className="road-details-grid">
+
+            {roadTraffic.map((road) => (
+
+              <div
+                className="road-detail-card"
+                key={road.road}
+              >
+
+                <h3>
+                  {road.road.toUpperCase()}
+                </h3>
+
+                <div>
+                  <span>
+                    Vehicles
+                  </span>
+
+                  <strong>
+                    {road.vehicleCount}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Density
+                  </span>
+
+                  <strong>
+                    {road.density}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Queue
+                  </span>
+
+                  <strong>
+                    {road.queueLength}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>
+                    Waiting
+                  </span>
+
+                  <strong>
+                    {road.waitingTime}
+                  </strong>
+                </div>
+
+              </div>
+
+            ))}
+
           </div>
 
-          <div className="comparison-layout">
-            <div className="comparison-mode fixed-mode">
-              <div className="comparison-mode-head">
-                <small>BASELINE CONTROL</small>
-                <h3>FIXED TIMING</h3>
-                <span>30s constant cycle</span>
-              </div>
-
-              <div className="comparison-metrics">
-                <div className="comparison-metric">
-                  <small>EST. WAITING TIME</small>
-                  <strong>{fixedWaiting}s</strong>
-                </div>
-
-                <div className="comparison-metric">
-                  <small>EST. QUEUE LENGTH</small>
-                  <strong>{fixedQueue}</strong>
-                </div>
-
-                <div className="comparison-metric">
-                  <small>GREEN DURATION</small>
-                  <strong>{fixedGreenDuration}s</strong>
-                </div>
-              </div>
-            </div>
-
-            <div className="comparison-center">
-              <div className="comparison-score">
-                <small>WAIT REDUCTION</small>
-                <strong>{waitingImprovement}%</strong>
-                <span>SIMULATED</span>
-              </div>
-
-              <div className="comparison-arrow">→</div>
-
-              <div className="comparison-mini-score">
-                Queue reduction <strong>{queueImprovement}%</strong>
-              </div>
-            </div>
-
-            <div className="comparison-mode adaptive-mode">
-              <div className="comparison-mode-head">
-                <small>CURRENT CONTROL</small>
-                <h3>ADAPTIVE TIMING</h3>
-                <span>Traffic-responsive cycle</span>
-              </div>
-
-              <div className="comparison-metrics">
-                <div className="comparison-metric">
-                  <small>EST. WAITING TIME</small>
-                  <strong>{traffic.waiting}s</strong>
-                </div>
-
-                <div className="comparison-metric">
-                  <small>EST. QUEUE LENGTH</small>
-                  <strong>{traffic.queue}</strong>
-                </div>
-
-                <div className="comparison-metric">
-                  <small>GREEN DURATION</small>
-                  <strong>{greenDuration}s</strong>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
+
+        {/* SYSTEM STATUS */}
 
         <section className="module-strip">
+
           <div className="module-item active-module">
+
             <Server size={19} />
 
             <div>
-              <small>FRONTEND</small>
-              <strong>ONLINE</strong>
+              <small>
+                FRONTEND
+              </small>
+
+              <strong>
+                ONLINE
+              </strong>
             </div>
+
           </div>
 
-          <div className="module-item pending-module">
+          <div className="module-item active-module">
+
             <Radio size={19} />
 
             <div>
-              <small>API</small>
-              <strong>PENDING</strong>
+              <small>
+                API
+              </small>
+
+              <strong>
+                {connected
+                  ? "ONLINE"
+                  : "OFFLINE"}
+              </strong>
             </div>
+
           </div>
 
-          <div className="module-item pending-module">
+          <div className="module-item active-module">
+
             <Database size={19} />
 
             <div>
-              <small>DATABASE</small>
-              <strong>PENDING</strong>
+              <small>
+                BACKEND
+              </small>
+
+              <strong>
+                {connected
+                  ? "LIVE"
+                  : "OFFLINE"}
+              </strong>
             </div>
+
           </div>
 
-          <div className="module-item pending-module">
+          <div className="module-item active-module">
+
             <Activity size={19} />
 
             <div>
-              <small>YOLO DETECTION</small>
-              <strong>DAY 8–9</strong>
+              <small>
+                TRAFFIC DATA
+              </small>
+
+              <strong>
+                LIVE
+              </strong>
             </div>
+
           </div>
 
           <div className="module-item">
+
             <Clock3 size={19} />
 
             <div>
-              <small>LAST UPDATE</small>
-              <strong>{currentTime}</strong>
+              <small>
+                LAST UPDATE
+              </small>
+
+              <strong>
+                {updateTime}
+              </strong>
             </div>
+
           </div>
+
         </section>
+
       </main>
+
     </div>
   );
 }

@@ -26,7 +26,22 @@ const createTrafficMetric = async (req, res) => {
 
 const getTrafficMetrics = async (req, res) => {
     try {
-        const trafficMetrics = await TrafficMetric.find().sort({ createdAt: -1 }).limit(4)
+        const trafficMetrics = await TrafficMetric.aggregate([
+        {
+            $sort: { createdAt: -1 }
+        },
+        {
+            $group: {
+                _id: "$road",
+                latestMetric: { $first: "$$ROOT" }
+            }
+        },
+        {
+            $replaceRoot: {
+                newRoot: "$latestMetric"
+            }
+        }
+    ])
 
         res.status(200).json({
             success: true,

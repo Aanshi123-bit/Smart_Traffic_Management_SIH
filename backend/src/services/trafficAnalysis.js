@@ -57,12 +57,13 @@ const calculateWaitingTime = (vehicles, currentTime) => {
     const waitingTimes = []
 
     for (const vehicle of vehicles) {
-        const arrivalTime =
-            vehicle.arrival_time ?? currentTime
+        const arrivalTime = vehicle.arrival_time
+    ? new Date(vehicle.arrival_time).getTime()
+    : currentTime
 
-        waitingTimes.push(
-            Math.max(currentTime - arrivalTime, 0)
-        )
+waitingTimes.push(
+    Math.max(currentTime - arrivalTime, 0)
+)
     }
 
     const average =

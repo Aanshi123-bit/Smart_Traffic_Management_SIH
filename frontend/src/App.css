@@ -18,21 +18,23 @@
   --muted: #8293aa;
 
   --border: rgba(0, 200, 255, 0.25);
+  background: #08111f;
 }
 
 html {
   overflow-y: scroll;
+  background: #08111f;
+
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
   overflow-x: hidden;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #e8eef7;
+  background: #08111f;
 
-  font-family: Inter, Arial, Helvetica, sans-serif;
-
-  color: var(--white);
-  background: #01030a;
 }
 
 #root {
@@ -722,6 +724,25 @@ body {
   animation:
     greenPulse 1.6s ease-in-out infinite;
 }
+.signal-light.yellow {
+  border: 1px solid rgba(255, 193, 7, 0.95);
+  box-shadow:
+    0 0 12px rgba(255, 193, 7, 0.95),
+    0 0 30px rgba(255, 193, 7, 0.45);
+}
+
+.signal-light.yellow .signal-core {
+  background:
+    radial-gradient(
+      circle at 38% 34%,
+      #fff3a6,
+      #ffc107 45%,
+      #d68a00 100%
+    );
+  box-shadow:
+    0 0 15px #ffc107,
+    0 0 36px rgba(255, 193, 7, 0.72);
+}
 
 .signal-card > strong {
   font-size: 20px;
@@ -740,7 +761,11 @@ body {
   text-shadow:
     0 0 8px rgba(25, 255, 139, 0.45);
 }
-
+.signal-card.yellow > strong {
+  color: #ffc107;
+  text-shadow:
+    0 0 8px rgba(255, 193, 7, 0.55);
+}
 .signal-card p {
   margin-top: 6px;
 
