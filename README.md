@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🚦 Smart Traffic Management System
 
 An intelligent traffic management system designed to **analyze traffic conditions, dynamically optimize traffic signals, and simulate vehicle movement at a 4-way intersection**.
