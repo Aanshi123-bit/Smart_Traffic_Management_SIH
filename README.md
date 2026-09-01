@@ -243,7 +243,7 @@ Planned responsibilities include:
 * Storing/retrieving traffic data
 * Providing signal decisions
 
-The backend is being developed using **FastAPI**.
+The backend is being developed using **RestAPI**.
 
 ---
 
@@ -256,8 +256,8 @@ The backend is being developed using **FastAPI**.
 | Styling             | CSS                |
 | Traffic Analysis    | Python             |
 | Signal Optimization | Python             |
-| Backend             | FastAPI            |
-| Database            | SQL-based database |
+| Backend             | Node.js & Express  |
+| Database            | MongoDB            |
 | Version Control     | Git & GitHub       |
 
 ---
