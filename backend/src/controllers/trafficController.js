@@ -103,6 +103,7 @@ const analyzeTrafficData = async (req, res) => {
             traffic: trafficData,
             signal: signalData
         })
+        
     } catch (error) {
         res.status(400).json({
             success: false,

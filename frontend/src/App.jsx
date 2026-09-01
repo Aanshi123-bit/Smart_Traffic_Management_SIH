@@ -1,4 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
 import {
   Activity,
   BrainCircuit,
@@ -13,308 +18,504 @@ import {
 
 import "./App.css";
 
-const API_URL = "http://localhost:4000";
 
-const ROADS = ["North", "East", "South", "West"];
+const API_URL =
+  "http://localhost:4000";
 
-const emptySignals = {
+
+const ROADS = [
+  "North",
+  "East",
+  "South",
+  "West",
+];
+
+
+const EMPTY_SIGNALS = {
   North: "RED",
   East: "RED",
   South: "RED",
   West: "RED",
 };
 
+
 function App() {
-  const [traffic, setTraffic] = useState([]);
-  const [signalHistory, setSignalHistory] = useState([]);
 
-  const [connected, setConnected] = useState(false);
-  const [lastUpdate, setLastUpdate] = useState(null);
+  // ==================================================
+  // STATE FROM SIMULATION
+  // ==================================================
 
-  // Displayed signal state
-  const [displayRoad, setDisplayRoad] = useState(null);
-  const [displayPhase, setDisplayPhase] = useState("RED");
-  const [remainingTime, setRemainingTime] = useState(0);
+  const [
+    simulationState,
+    setSimulationState,
+  ] = useState(null);
 
-  // --------------------------------------------------
-  // FETCH DATA FROM BACKEND
-  // --------------------------------------------------
+
+  // ==================================================
+  // BACKEND TRAFFIC
+  // ==================================================
+
+  const [traffic, setTraffic] =
+    useState([]);
+
+
+  const [signalHistory, setSignalHistory] =
+    useState([]);
+
+
+  // ==================================================
+  // CONNECTION
+  // ==================================================
+
+  const [connected, setConnected] =
+    useState(false);
+
+
+  const [lastUpdate, setLastUpdate] =
+    useState(null);
+
+
+  // ==================================================
+  // FETCH CURRENT SIMULATION STATE
+  // ==================================================
 
   useEffect(() => {
+
     let stopped = false;
     let fetching = false;
 
+
     const fetchData = async () => {
-      if (fetching) return;
+
+      if (fetching) {
+        return;
+      }
+
 
       fetching = true;
 
+
       try {
-        const [trafficResponse, signalResponse] =
-          await Promise.all([
-            fetch(`${API_URL}/api/traffic`, {
+
+        /*
+         * This is the main source of truth.
+         *
+         * It comes directly from the
+         * running simulation.
+         */
+        const simulationResponse =
+          await fetch(
+            `${API_URL}/api/simulation/state`,
+            {
               cache: "no-store",
-            }),
+            }
+          );
 
-            fetch(`${API_URL}/api/traffic/signals`, {
-              cache: "no-store",
-            }),
-          ]);
-
-        const trafficResult =
-          await trafficResponse.json();
-
-        const signalResult =
-          await signalResponse.json();
-
-        if (stopped) return;
 
         if (
-          trafficResult.success &&
-          Array.isArray(trafficResult.data)
+          !simulationResponse.ok
         ) {
-          setTraffic(trafficResult.data);
+          throw new Error(
+            "Simulation state unavailable"
+          );
         }
+
+
+        const simulationResult =
+          await simulationResponse.json();
+
+
+        if (stopped) {
+          return;
+        }
+
 
         if (
-          signalResult.success &&
-          Array.isArray(signalResult.data)
+          simulationResult.success &&
+          simulationResult.data
         ) {
-          setSignalHistory(signalResult.data);
+
+          setSimulationState(
+            simulationResult.data
+          );
+
+          setConnected(true);
+          setLastUpdate(
+            new Date()
+          );
+
         }
 
-        setConnected(true);
-        setLastUpdate(new Date());
+
+        /*
+         * Traffic metrics are still useful
+         * for the detailed cards.
+         */
+        try {
+
+          const trafficResponse =
+            await fetch(
+              `${API_URL}/api/traffic`,
+              {
+                cache: "no-store",
+              }
+            );
+
+
+          const trafficResult =
+            await trafficResponse.json();
+
+
+          if (
+            trafficResult.success &&
+            Array.isArray(
+              trafficResult.data
+            )
+          ) {
+
+            setTraffic(
+              trafficResult.data
+            );
+
+          }
+
+        } catch (error) {
+
+          console.error(
+            "Traffic data error:",
+            error
+          );
+
+        }
+
+
+        /*
+         * Signal history is only used
+         * for historical information.
+         *
+         * It does NOT control the lights.
+         */
+        try {
+
+          const signalResponse =
+            await fetch(
+              `${API_URL}/api/traffic/signals`,
+              {
+                cache: "no-store",
+              }
+            );
+
+
+          const signalResult =
+            await signalResponse.json();
+
+
+          if (
+            signalResult.success &&
+            Array.isArray(
+              signalResult.data
+            )
+          ) {
+
+            setSignalHistory(
+              signalResult.data
+            );
+
+          }
+
+        } catch (error) {
+
+          console.error(
+            "Signal history error:",
+            error
+          );
+
+        }
+
       } catch (error) {
+
         console.error(
-          "Dashboard data error:",
+          "Dashboard state error:",
           error
         );
+
 
         if (!stopped) {
           setConnected(false);
         }
+
       } finally {
+
         fetching = false;
+
       }
     };
+
 
     fetchData();
 
-    // Read backend continuously
-    const interval = setInterval(
-      fetchData,
-      100
-    );
+
+    /*
+     * Poll frequently so the dashboard
+     * follows the simulation closely.
+     */
+    const interval =
+      setInterval(
+        fetchData,
+        100
+      );
+
 
     return () => {
+
       stopped = true;
+
       clearInterval(interval);
+
     };
+
   }, []);
 
-  // --------------------------------------------------
-  // LATEST SIGNAL
-  // --------------------------------------------------
 
-  const latestSignal =
-    signalHistory.length > 0
-      ? signalHistory[0]
-      : null;
+  // ==================================================
+  // CURRENT SIGNAL STATE
+  // ==================================================
 
-  const backendRoad =
-    latestSignal?.greenRoad
-      ? latestSignal.greenRoad.toLowerCase()
-      : null;
+  /*
+   * IMPORTANT:
+   *
+   * These values come directly from
+   * simulationState.
+   *
+   * No dashboard signal timer.
+   */
+
+  const displayRoad =
+    simulationState?.activeRoad
+      ?.toLowerCase() || null;
+
+
+  const displayPhase =
+    simulationState?.signalPhase ||
+    "RED";
+
+
+  const remainingTime =
+    Number(
+      simulationState?.signalTime
+    ) || 0;
+
 
   const greenTime =
-    Number(latestSignal?.greenTime) || 10;
+    Number(
+      simulationState?.greenTime
+    ) || 10;
 
-  // --------------------------------------------------
-  // SIGNAL SEQUENCE
-  //
-  // GREEN
-  //   ↓
-  // YELLOW for 2 seconds
-  //   ↓
-  // RED
-  //
-  // The next GREEN comes from the backend.
-  // --------------------------------------------------
 
-  useEffect(() => {
-    if (!backendRoad) {
-      return;
-    }
-
-    // Start a new sequence only when the
-    // backend selects a different road.
-    if (backendRoad === displayRoad) {
-      return;
-    }
-
-    setDisplayRoad(backendRoad);
-    setDisplayPhase("GREEN");
-    setRemainingTime(greenTime);
-
-    let secondsLeft = greenTime;
-
-    const countdown = setInterval(() => {
-      secondsLeft -= 1;
-
-      if (secondsLeft > 0) {
-        setRemainingTime(secondsLeft);
-      }
-    }, 1000);
-
-    const yellowTimer = setTimeout(() => {
-      setDisplayPhase("YELLOW");
-      setRemainingTime(2);
-    }, greenTime * 1000);
-
-    const redTimer = setTimeout(() => {
-      setDisplayPhase("RED");
-      setRemainingTime(0);
-    }, (greenTime + 2) * 1000);
-
-    return () => {
-      clearInterval(countdown);
-      clearTimeout(yellowTimer);
-      clearTimeout(redTimer);
-    };
-  }, [
-    backendRoad,
-    latestSignal?.createdAt,
-  ]);
-
-  // --------------------------------------------------
-  // SIGNAL DISPLAY
-  // --------------------------------------------------
+  // ==================================================
+  // CURRENT SIGNALS
+  // ==================================================
 
   const signals = useMemo(() => {
-    const result = {
-      ...emptySignals,
-    };
 
-    if (!displayRoad) {
-      return result;
+    if (
+      simulationState?.signals
+    ) {
+
+      return {
+        ...EMPTY_SIGNALS,
+        ...simulationState.signals,
+      };
+
     }
 
-    const roadName = ROADS.find(
-      (road) =>
-        road.toLowerCase() ===
-        displayRoad
-    );
 
-    if (!roadName) {
-      return result;
-    }
+    return EMPTY_SIGNALS;
 
-    result[roadName] = displayPhase;
+  }, [simulationState]);
 
-    return result;
-  }, [
-    displayRoad,
-    displayPhase,
-  ]);
 
-  // --------------------------------------------------
-  // ROAD TRAFFIC
-  // --------------------------------------------------
+  // ==================================================
+  // CURRENT VEHICLES
+  // ==================================================
 
-  const roadTraffic = ROADS.map((road) => {
-    const metric = traffic.find(
-      (item) =>
-        item.road?.toLowerCase() ===
-        road.toLowerCase()
-    );
+  const simulationVehicles =
+    Array.isArray(
+      simulationState?.vehicles
+    )
+      ? simulationState.vehicles
+      : [];
 
-    return {
-      road,
 
-      vehicleCount:
-        Number(metric?.vehicleCount) || 0,
-
-      density:
-        metric?.density || "LOW",
-
-      queueLength:
-        Number(metric?.queueLength) || 0,
-
-      waitingTime:
-        Number(metric?.waitingTime) || 0,
-
-      priorityScore:
-        Number(metric?.priorityScore) || 0,
-
-      trafficClass:
-        metric?.trafficClass || "LOW",
-    };
-  });
-
-  // --------------------------------------------------
+  // ==================================================
   // TOTAL VEHICLES
-  // --------------------------------------------------
+  // ==================================================
 
   const totalVehicles =
-    roadTraffic.reduce(
-      (total, road) =>
-        total + road.vehicleCount,
-      0
-    );
+    simulationVehicles.length;
 
-  // --------------------------------------------------
+
+  // ==================================================
+  // ROAD TRAFFIC
+  // ==================================================
+
+  const roadTraffic =
+    ROADS.map((road) => {
+
+      /*
+       * Prefer actual vehicles from
+       * the running simulation.
+       */
+      const vehiclesOnRoad =
+        simulationVehicles.filter(
+          (vehicle) =>
+            vehicle.road
+              ?.toLowerCase() ===
+            road.toLowerCase() &&
+
+            !vehicle.hasCrossedJunction
+        );
+
+
+      /*
+       * Backend metric is used for
+       * detailed analysis values.
+       */
+      const metric =
+        traffic.find(
+          (item) =>
+            item.road
+              ?.toLowerCase() ===
+            road.toLowerCase()
+        );
+
+
+      return {
+
+        road,
+
+        vehicleCount:
+          vehiclesOnRoad.length,
+
+        backendVehicleCount:
+          Number(
+            metric?.vehicleCount
+          ) || 0,
+
+        density:
+          metric?.density ||
+          "LOW",
+
+        queueLength:
+          Number(
+            metric?.queueLength
+          ) || 0,
+
+        waitingTime:
+          Number(
+            metric?.waitingTime
+          ) || 0,
+
+        priorityScore:
+          Number(
+            metric?.priorityScore
+          ) || 0,
+
+        trafficClass:
+          metric?.trafficClass ||
+          "LOW",
+
+      };
+
+    });
+
+
+  // ==================================================
   // BUSIEST ROAD
-  // --------------------------------------------------
+  // ==================================================
 
   const busiestRoad =
     roadTraffic.reduce(
       (current, road) => {
+
         if (
           road.vehicleCount >
           current.vehicleCount
         ) {
+
           return road;
+
         }
 
         return current;
+
       },
+
       {
         road: "None",
         vehicleCount: 0,
       }
     );
 
-  // --------------------------------------------------
+
+  // ==================================================
   // OVERALL DENSITY
-  // --------------------------------------------------
+  // ==================================================
 
-  let overallDensity = "LOW";
+  let overallDensity =
+    "LOW";
 
-  if (totalVehicles >= 25) {
-    overallDensity = "HIGH";
-  } else if (totalVehicles >= 10) {
-    overallDensity = "MEDIUM";
+
+  if (
+    totalVehicles >= 25
+  ) {
+
+    overallDensity =
+      "HIGH";
+
+  } else if (
+    totalVehicles >= 10
+  ) {
+
+    overallDensity =
+      "MEDIUM";
+
   }
 
-  // --------------------------------------------------
+
+  // ==================================================
   // UPDATE TIME
-  // --------------------------------------------------
+  // ==================================================
 
-  const updateTime = lastUpdate
-    ? lastUpdate.toLocaleTimeString()
-    : "--:--:--";
+  const updateTime =
+    lastUpdate
+      ? lastUpdate.toLocaleTimeString()
+      : "--:--:--";
 
-  // --------------------------------------------------
+
+  // ==================================================
+  // LATEST HISTORY ENTRY
+  // ==================================================
+
+  const latestSignal =
+    signalHistory.length > 0
+      ? signalHistory[0]
+      : null;
+
+
+  // ==================================================
   // RENDER
-  // --------------------------------------------------
+  // ==================================================
 
   return (
+
     <div className="app-shell">
 
       <main className="dashboard">
 
-        {/* HEADER */}
+        {/* ==========================================
+            HEADER
+        ========================================== */}
 
         <header className="dashboard-header">
 
@@ -325,22 +526,30 @@ function App() {
             </div>
 
             <div>
+
               <h1>
                 SMART TRAFFIC{" "}
-                <span>MANAGEMENT</span>
+                <span>
+                  MANAGEMENT
+                </span>
               </h1>
 
               <p>
                 Adaptive Traffic Signal Control
               </p>
+
             </div>
 
           </div>
 
+
           <div className="header-status">
 
             <div className="status-box">
-              <small>SYSTEM</small>
+
+              <small>
+                SYSTEM
+              </small>
 
               <strong
                 className={
@@ -353,25 +562,38 @@ function App() {
                   ? "● ACTIVE"
                   : "● OFFLINE"}
               </strong>
+
             </div>
 
+
             <div className="status-box">
-              <small>MODE</small>
+
+              <small>
+                MODE
+              </small>
 
               <strong>
                 LIVE
               </strong>
+
             </div>
+
 
             <div className="status-box">
-              <small>DATA SOURCE</small>
+
+              <small>
+                DATA SOURCE
+              </small>
 
               <strong className="cyan-text">
-                BACKEND
+                SIMULATION
               </strong>
+
             </div>
 
+
             <div className="status-box live-box">
+
               <small>
                 LAST UPDATE
               </small>
@@ -385,13 +607,17 @@ function App() {
                   ● LIVE
                 </span>
               )}
+
             </div>
 
           </div>
 
         </header>
 
-        {/* TOP METRICS */}
+
+        {/* ==========================================
+            TOP METRICS
+        ========================================== */}
 
         <section className="top-metrics">
 
@@ -400,6 +626,7 @@ function App() {
             <Activity size={21} />
 
             <div>
+
               <small>
                 CITY TRAFFIC
               </small>
@@ -407,15 +634,18 @@ function App() {
               <strong>
                 {overallDensity}
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="top-metric">
 
             <CarFront size={21} />
 
             <div>
+
               <small>
                 VEHICLES
               </small>
@@ -423,15 +653,18 @@ function App() {
               <strong>
                 {totalVehicles}
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="top-metric">
 
             <BrainCircuit size={21} />
 
             <div>
+
               <small>
                 ACTIVE ROAD
               </small>
@@ -441,15 +674,18 @@ function App() {
                   ? displayRoad.toUpperCase()
                   : "NONE"}
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="top-metric">
 
             <Timer size={21} />
 
             <div>
+
               <small>
                 SIGNAL
               </small>
@@ -457,19 +693,25 @@ function App() {
               <strong>
                 {displayPhase}
               </strong>
+
             </div>
 
           </div>
 
         </section>
 
-        {/* SIGNAL CONTROL */}
+
+        {/* ==========================================
+            SIGNAL CONTROL
+        ========================================== */}
 
         <section className="dashboard-section">
 
           <div className="section-heading">
 
-            <span>›</span>
+            <span>
+              ›
+            </span>
 
             <h2>
               SIGNAL CONTROL
@@ -479,18 +721,23 @@ function App() {
 
           </div>
 
+
           <div className="signal-grid">
 
             {ROADS.map((road) => {
 
               const status =
-                signals[road];
+                signals[road] ||
+                "RED";
+
 
               const isActive =
                 displayRoad ===
                 road.toLowerCase();
 
+
               return (
+
                 <div
                   key={road}
                   className={
@@ -504,6 +751,7 @@ function App() {
                     {road.toUpperCase()}
                   </h3>
 
+
                   <div
                     className={
                       `signal-light ${
@@ -511,34 +759,49 @@ function App() {
                       }`
                     }
                   >
+
                     <div className="signal-core" />
+
                   </div>
+
 
                   <strong>
                     {status}
                   </strong>
 
+
                   {isActive &&
-                  status === "GREEN" && (
+                    status ===
+                      "GREEN" && (
+
                     <p>
                       {remainingTime}s remaining
                     </p>
+
                   )}
+
 
                   {isActive &&
-                  status === "YELLOW" && (
+                    status ===
+                      "YELLOW" && (
+
                     <p>
-                      Changing
+                      2s transition
                     </p>
+
                   )}
 
+
                   {!isActive && (
+
                     <p className="muted-text">
                       Waiting
                     </p>
+
                   )}
 
                 </div>
+
               );
 
             })}
@@ -547,9 +810,13 @@ function App() {
 
         </section>
 
-        {/* MAIN GRID */}
+
+        {/* ==========================================
+            MAIN GRID
+        ========================================== */}
 
         <div className="main-grid">
+
 
           {/* TRAFFIC STATISTICS */}
 
@@ -557,7 +824,9 @@ function App() {
 
             <div className="section-heading">
 
-              <span>›</span>
+              <span>
+                ›
+              </span>
 
               <h2>
                 TRAFFIC STATISTICS
@@ -567,7 +836,9 @@ function App() {
 
             </div>
 
+
             <div className="stats-grid">
+
 
               <div className="stat-card">
 
@@ -584,10 +855,11 @@ function App() {
                 </span>
 
                 <small>
-                  Latest backend count
+                  Live simulation
                 </small>
 
               </div>
+
 
               <div className="stat-card">
 
@@ -609,6 +881,7 @@ function App() {
 
               </div>
 
+
               <div className="stat-card">
 
                 <div className="stat-icon">
@@ -624,10 +897,12 @@ function App() {
                 </span>
 
                 <small>
-                  {busiestRoad.vehicleCount} vehicles
+                  {busiestRoad.vehicleCount}
+                  {" "}vehicles
                 </small>
 
               </div>
+
 
               <div className="stat-card">
 
@@ -644,7 +919,7 @@ function App() {
                 </span>
 
                 <small>
-                  Latest backend decision
+                  Current simulation
                 </small>
 
               </div>
@@ -653,13 +928,16 @@ function App() {
 
           </section>
 
+
           {/* TRAFFIC VISUALIZATION */}
 
           <section className="dashboard-section">
 
             <div className="section-heading">
 
-              <span>›</span>
+              <span>
+                ›
+              </span>
 
               <h2>
                 TRAFFIC VISUALIZATION
@@ -668,6 +946,7 @@ function App() {
               <div className="heading-lines" />
 
             </div>
+
 
             <div className="traffic-visualization">
 
@@ -679,19 +958,25 @@ function App() {
                     100
                   );
 
+
                 return (
+
                   <div
                     className="road"
                     key={road.road}
                   >
 
                     <div className="road-icon">
+
                       <CarFront size={20} />
+
                     </div>
+
 
                     <span>
                       {road.road}
                     </span>
+
 
                     <div className="traffic-bar">
 
@@ -705,11 +990,13 @@ function App() {
 
                     </div>
 
+
                     <strong>
                       {road.vehicleCount}
                     </strong>
 
                   </div>
+
                 );
 
               })}
@@ -720,13 +1007,18 @@ function App() {
 
         </div>
 
-        {/* DECISION ENGINE */}
+
+        {/* ==========================================
+            DECISION ENGINE
+        ========================================== */}
 
         <section className="dashboard-section decision-section">
 
           <div className="section-heading">
 
-            <span>›</span>
+            <span>
+              ›
+            </span>
 
             <h2>
               ADAPTIVE DECISION ENGINE
@@ -736,7 +1028,9 @@ function App() {
 
           </div>
 
+
           <div className="decision-layout">
+
 
             <div className="ai-core">
 
@@ -744,10 +1038,11 @@ function App() {
                 <BrainCircuit size={52} />
               </div>
 
+
               <div>
 
                 <small>
-                  LATEST BACKEND DECISION
+                  CURRENT SIMULATION DECISION
                 </small>
 
                 <h3>
@@ -757,20 +1052,22 @@ function App() {
                 </h3>
 
                 <p>
-                  Signal decision received
-                  from the existing backend.
+                  Live signal state from
+                  the simulation.
                 </p>
 
               </div>
 
             </div>
 
+
             <div className="decision-grid">
+
 
               <div className="decision-card">
 
                 <small>
-                  SELECTED ROAD
+                  ACTIVE ROAD
                 </small>
 
                 <strong>
@@ -780,6 +1077,7 @@ function App() {
                 </strong>
 
               </div>
+
 
               <div className="decision-card">
 
@@ -793,17 +1091,19 @@ function App() {
 
               </div>
 
+
               <div className="decision-card">
 
                 <small>
-                  GREEN TIME
+                  REMAINING
                 </small>
 
                 <strong>
-                  {greenTime}s
+                  {remainingTime}s
                 </strong>
 
               </div>
+
 
               <div className="decision-card">
 
@@ -823,13 +1123,18 @@ function App() {
 
         </section>
 
-        {/* ROAD DETAILS */}
+
+        {/* ==========================================
+            ROAD DETAILS
+        ========================================== */}
 
         <section className="dashboard-section">
 
           <div className="section-heading">
 
-            <span>›</span>
+            <span>
+              ›
+            </span>
 
             <h2>
               ROAD DETAILS
@@ -838,6 +1143,7 @@ function App() {
             <div className="heading-lines" />
 
           </div>
+
 
           <div className="road-details-grid">
 
@@ -852,7 +1158,9 @@ function App() {
                   {road.road.toUpperCase()}
                 </h3>
 
+
                 <div>
+
                   <span>
                     Vehicles
                   </span>
@@ -860,9 +1168,12 @@ function App() {
                   <strong>
                     {road.vehicleCount}
                   </strong>
+
                 </div>
 
+
                 <div>
+
                   <span>
                     Density
                   </span>
@@ -870,9 +1181,12 @@ function App() {
                   <strong>
                     {road.density}
                   </strong>
+
                 </div>
 
+
                 <div>
+
                   <span>
                     Queue
                   </span>
@@ -880,9 +1194,12 @@ function App() {
                   <strong>
                     {road.queueLength}
                   </strong>
+
                 </div>
 
+
                 <div>
+
                   <span>
                     Waiting
                   </span>
@@ -890,6 +1207,7 @@ function App() {
                   <strong>
                     {road.waitingTime}
                   </strong>
+
                 </div>
 
               </div>
@@ -900,15 +1218,20 @@ function App() {
 
         </section>
 
-        {/* SYSTEM STATUS */}
+
+        {/* ==========================================
+            SYSTEM STATUS
+        ========================================== */}
 
         <section className="module-strip">
+
 
           <div className="module-item active-module">
 
             <Server size={19} />
 
             <div>
+
               <small>
                 FRONTEND
               </small>
@@ -916,15 +1239,18 @@ function App() {
               <strong>
                 ONLINE
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="module-item active-module">
 
             <Radio size={19} />
 
             <div>
+
               <small>
                 API
               </small>
@@ -934,15 +1260,18 @@ function App() {
                   ? "ONLINE"
                   : "OFFLINE"}
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="module-item active-module">
 
             <Database size={19} />
 
             <div>
+
               <small>
                 BACKEND
               </small>
@@ -952,15 +1281,18 @@ function App() {
                   ? "LIVE"
                   : "OFFLINE"}
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="module-item active-module">
 
             <Activity size={19} />
 
             <div>
+
               <small>
                 TRAFFIC DATA
               </small>
@@ -968,15 +1300,18 @@ function App() {
               <strong>
                 LIVE
               </strong>
+
             </div>
 
           </div>
+
 
           <div className="module-item">
 
             <Clock3 size={19} />
 
             <div>
+
               <small>
                 LAST UPDATE
               </small>
@@ -984,9 +1319,11 @@ function App() {
               <strong>
                 {updateTime}
               </strong>
+
             </div>
 
           </div>
+
 
         </section>
 
@@ -995,5 +1332,6 @@ function App() {
     </div>
   );
 }
+
 
 export default App;

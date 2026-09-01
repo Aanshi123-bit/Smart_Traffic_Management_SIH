@@ -1,15 +1,38 @@
-const express = require("express")
-const app = express()
-const cors = require("cors")
+const express = require("express");
+const cors = require("cors");
+
+const app = express();
+
 const trafficRoutes = require("./routes/trafficRoutes");
-app.use(cors())
-app.use(express.json())
+const simulationRoutes = require("./routes/simulationRoutes");
+
+app.use(cors());
+app.use(express.json());
+
+
+// ================================
+// TRAFFIC API
+// ================================
 
 app.use("/api/traffic", trafficRoutes);
-app.get("/",(req,res)=>{
-    res.json({
-        message : "api is working"
-    })
-})
 
-module.exports = app
+
+// ================================
+// SIMULATION API
+// ================================
+
+app.use("/api/simulation", simulationRoutes);
+
+
+// ================================
+// ROOT
+// ================================
+
+app.get("/", (req, res) => {
+  res.json({
+    message: "api is working",
+  });
+});
+
+
+module.exports = app;
