@@ -146,37 +146,6 @@ The system can track traffic conditions and use them to evaluate signal performa
                     └─────────────────────┘
 ```
 
----
-
-# 📂 Project Structure
-
-```text
-smart-traffic-management/
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   └── ...
-│
-├── backend/
-│   └── ...
-│
-├── traffic_analysis/
-│   ├── ...
-│   └── ...
-│
-├── signal_optimization/
-│   ├── ...
-│   └── ...
-│
-├── README.md
-└── .gitignore
-```
-
-> The exact structure may evolve as the backend and database integration are developed.
-
----
-
 # 🧩 Main Modules
 
 ## 1. Traffic Analysis
@@ -457,62 +426,18 @@ The project can be divided into the following modules:
 
 ---
 
-# 🚀 Getting Started
-
-## Prerequisites
-
-Make sure you have installed:
-
-* Node.js
-* npm
-* Python 3.x
-* Git
-
----
-
-## Clone the Repository
-
-```bash
-git clone <repository-url>
-cd smart-traffic-management
-```
-
----
-
-## Run Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The frontend will then be available at the local development URL shown by Vite.
-
----
-
-## Run Backend
-
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
-
----
-
 # 🧪 Current Development Status
 
 | Module                       | Status            |
 | ---------------------------- | ----------------- |
-| 4-Way Traffic Simulation     | ✅                 |
-| Traffic Signal Simulation    | ✅                 |
-| Vehicle Movement             | ✅                 |
-| Traffic Analysis             | ✅                 |
-| Signal Optimization          | ✅                 |
-| Backend API                  | 🚧 In Development |
-| Database                     | 🚧 In Development |
-| Frontend-Backend Integration | 🚧 In Development |
+| 4-Way Traffic Simulation     | ✅                |
+| Traffic Signal Simulation    | ✅                |
+| Vehicle Movement             | ✅                |
+| Traffic Analysis             | ✅                |
+| Signal Optimization          | ✅                |
+| Backend API                  | ✅                |
+| Database                     | ✅                |
+| Frontend-Backend Integration | ✅                |
 | Real-Time Vehicle Detection  | 🔮 Future         |
 | Machine Learning             | 🔮 Future         |
 
@@ -527,32 +452,3 @@ The project does **not currently depend on real-world CCTV/YOLO detection**. Tra
 This modular approach makes it possible to integrate real-time vehicle detection and other intelligent features later.
 
 ---
-
-# 🤝 Contribution
-
-Contributions and suggestions are welcome.
-
-To contribute:
-
-```bash
-git checkout -b feature/your-feature
-```
-
-Make your changes, commit them, and create a pull request.
-
----
-
-# 📜 License
-
-This project is developed as part of the **Smart India Hackathon (SIH)** project.
-
-Add the appropriate license here if the project is released under a specific open-source license.
-
----
-
-# 🚦 Smart Traffic Management
-
-**Analyze traffic → Optimize signals → Simulate movement → Reduce congestion**
-=======
-# Demo_html
->>>>>>> 8fe908a7fde7570076b937c6013b0454b7639489
